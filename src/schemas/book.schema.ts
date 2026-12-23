@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { paginationSchema } from "./common.schema.js"
 
 const currentYear = new Date().getFullYear()
 
@@ -21,14 +22,10 @@ export const updateBookSchema = bookFields
   .partial()
   .refine((data) => Object.keys(data).length > 0, { message: "Send at least one field to update" })
 
-export const bookQuerySchema = z.object({
+export const bookQuerySchema = paginationSchema.extend({
   author: z.string().optional(),
   genre: z.string().toLowerCase().optional(),
   available: z.enum(["true", "false"]).optional(),
-})
-
-export const idParamSchema = z.object({
-  id: z.coerce.number().int().positive(),
 })
 
 export type CreateBookInput = z.infer<typeof createBookSchema>

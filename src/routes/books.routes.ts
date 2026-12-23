@@ -1,7 +1,8 @@
 import { Router } from "express"
 import * as books from "../controllers/books.controller.js"
 import { validate } from "../middleware/validate.js"
-import { bookQuerySchema, createBookSchema, idParamSchema, updateBookSchema } from "../schemas/book.schema.js"
+import { bookQuerySchema, createBookSchema, updateBookSchema } from "../schemas/book.schema.js"
+import { idParamSchema } from "../schemas/common.schema.js"
 
 export const booksRouter = Router()
 

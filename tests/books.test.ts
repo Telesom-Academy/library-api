@@ -1,20 +1,18 @@
 import request from "supertest"
-import { beforeEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { app } from "../src/app.js"
-import { resetData } from "../src/data.js"
-
-beforeEach(() => resetData())
 
 describe("GET /books", () => {
   it("returns all books", async () => {
     const res = await request(app).get("/books")
     expect(res.status).toBe(200)
-    expect(res.body).toHaveLength(6)
+    expect(res.body.total).toBe(6)
+    expect(res.body.data).toHaveLength(6)
   })
 
   it("filters by genre and availability", async () => {
     const res = await request(app).get("/books?genre=programming&available=true")
-    expect(res.body.map((b: { title: string }) => b.title)).toEqual(["Clean Code", "Eloquent JavaScript"])
+    expect(res.body.data.map((b: { title: string }) => b.title)).toEqual(["Clean Code", "Eloquent JavaScript"])
   })
 
   it("rejects an invalid filter value", async () => {
@@ -33,7 +31,7 @@ describe("GET /books/:id", () => {
   it("returns 404 for a missing book", async () => {
     const res = await request(app).get("/books/999")
     expect(res.status).toBe(404)
-    expect(res.body.error).toBe("Book not found")
+    expect(res.body.error).toMatch(/not found/)
   })
 
   it("returns 400 for an id that isn't a number", async () => {
@@ -74,9 +72,25 @@ describe("PATCH and DELETE /books/:id", () => {
     expect(res.status).toBe(400)
   })
 
+  it("returns 404 when updating a missing book", async () => {
+    expect((await request(app).patch("/books/999").send({ copies: 1 })).status).toBe(404)
+  })
+
   it("deletes a book", async () => {
     expect((await request(app).delete("/books/1")).status).toBe(204)
     expect((await request(app).get("/books/1")).status).toBe(404)
+  })
+})
+
+describe("pagination", () => {
+  it("returns one page and the totals", async () => {
+    const res = await request(app).get("/books?page=2&limit=4")
+    expect(res.body).toMatchObject({ page: 2, limit: 4, total: 6, totalPages: 2 })
+    expect(res.body.data).toHaveLength(2)
+  })
+
+  it("rejects a limit over 50", async () => {
+    expect((await request(app).get("/books?limit=500")).status).toBe(400)
   })
 })
 

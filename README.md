@@ -100,3 +100,22 @@ Then:
 - [Prisma: Relations](https://www.prisma.io/docs/orm/prisma-schema/data-model/relations)
 - [Prisma: Transactions](https://www.prisma.io/docs/orm/prisma-client/queries/transactions)
 - [SQLBolt](https://sqlbolt.com/)
+
+---
+
+## Running this solution
+
+You need PostgreSQL. Create two databases, one for development and one for tests:
+
+```bash
+createdb library
+createdb library_test
+cp .env.example .env          # check the connection strings match your setup
+npm install                   # also generates the Prisma client
+npx prisma migrate deploy     # creates the tables
+npm run db:seed               # adds the sample books and members
+npm run dev                   # API on http://localhost:3000
+npm test                      # migrates library_test, then runs 26 tests
+```
+
+`npm run db:studio` opens Prisma Studio to browse the data.

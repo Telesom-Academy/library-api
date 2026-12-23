@@ -1,9 +1,6 @@
 import request from "supertest"
-import { beforeEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { app } from "../src/app.js"
-import { resetData } from "../src/data.js"
-
-beforeEach(() => resetData())
 
 describe("members", () => {
   it("creates a member and lowercases the email", async () => {

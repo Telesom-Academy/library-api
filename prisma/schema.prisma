@@ -1,0 +1,41 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Book {
+  id     Int    @id @default(autoincrement())
+  title  String
+  author String
+  year   Int
+  genre  String @default("general")
+  copies Int    @default(1)
+  loans  Loan[]
+}
+
+model Member {
+  id       Int      @id @default(autoincrement())
+  name     String
+  email    String   @unique
+  joinedAt DateTime @default(now())
+  loans    Loan[]
+}
+
+// A member borrowing a book. One book has many loans; one member has many loans.
+model Loan {
+  id         Int       @id @default(autoincrement())
+  book       Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  bookId     Int
+  member     Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  memberId   Int
+  loanedAt   DateTime  @default(now())
+  dueAt      DateTime
+  returnedAt DateTime?
+
+  @@index([memberId])
+  @@index([bookId])
+}

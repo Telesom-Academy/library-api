@@ -3,6 +3,7 @@ import express from "express"
 import morgan from "morgan"
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js"
 import { booksRouter } from "./routes/books.routes.js"
+import { loansRouter } from "./routes/loans.routes.js"
 import { membersRouter } from "./routes/members.routes.js"
 
 export const app = express()
@@ -17,6 +18,7 @@ app.get("/", (_req, res) => {
 
 app.use("/books", booksRouter)
 app.use("/members", membersRouter)
+app.use("/loans", loansRouter)
 
 // These two must come last
 app.use(notFoundHandler)

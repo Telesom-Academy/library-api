@@ -1,42 +1,45 @@
-import { db, type Book } from "../data.js"
+import { prisma } from "../db.js"
 import { notFound } from "../errors/AppError.js"
+import type { Prisma } from "../generated/prisma/client.js"
 import type { BookQuery, CreateBookInput, UpdateBookInput } from "../schemas/book.schema.js"
+import { paginated } from "../schemas/common.schema.js"
 
-// Services hold the business logic and data access. They know nothing about HTTP.
+// copies = copies currently on the shelf. Loans take one; returns put it back.
 
-export function listBooks(query: BookQuery): Book[] {
-  let result = db.books
-  if (query.author) {
-    const author = query.author.toLowerCase()
-    result = result.filter((b) => b.author.toLowerCase().includes(author))
-  }
-  if (query.genre) result = result.filter((b) => b.genre === query.genre)
-  if (query.available === "true") result = result.filter((b) => b.copies > 0)
-  if (query.available === "false") result = result.filter((b) => b.copies === 0)
-  return result
+export async function listBooks(query: BookQuery) {
+  const where: Prisma.BookWhereInput = {}
+  if (query.author) where.author = { contains: query.author, mode: "insensitive" }
+  if (query.genre) where.genre = query.genre
+  if (query.available === "true") where.copies = { gt: 0 }
+  if (query.available === "false") where.copies = 0
+
+  const [books, total] = await Promise.all([
+    prisma.book.findMany({
+      where,
+      orderBy: { id: "asc" },
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.book.count({ where }),
+  ])
+  return paginated(books, total, query)
 }
 
-export function getBook(id: number): Book {
-  const book = db.books.find((b) => b.id === id)
+export async function getBook(id: number) {
+  const book = await prisma.book.findUnique({ where: { id } })
   if (!book) throw notFound("Book")
   return book
 }
 
-export function createBook(input: CreateBookInput): Book {
-  const id = Math.max(0, ...db.books.map((b) => b.id)) + 1
-  const book: Book = { id, ...input }
-  db.books.push(book)
-  return book
+export function createBook(input: CreateBookInput) {
+  return prisma.book.create({ data: input })
 }
 
-export function updateBook(id: number, input: UpdateBookInput): Book {
-  const book = getBook(id)
-  Object.assign(book, input)
-  return book
+// Prisma throws P2025 if the id doesn't exist; the error handler turns that into a 404
+export function updateBook(id: number, input: UpdateBookInput) {
+  return prisma.book.update({ where: { id }, data: input })
 }
 
-export function deleteBook(id: number): void {
-  const index = db.books.findIndex((b) => b.id === id)
-  if (index === -1) throw notFound("Book")
-  db.books.splice(index, 1)
+export async function deleteBook(id: number) {
+  await prisma.book.delete({ where: { id } })
 }

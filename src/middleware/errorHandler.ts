@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from "express"
 import { AppError } from "../errors/AppError.js"
+import { Prisma } from "../generated/prisma/client.js"
 
 // Any URL that no route matched
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
@@ -12,6 +13,18 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({ error: "Request body is not valid JSON" })
     return
+  }
+
+  // Database errors we expect: record missing, unique value taken
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === "P2025") {
+      res.status(404).json({ error: "Record not found" })
+      return
+    }
+    if (err.code === "P2002") {
+      res.status(409).json({ error: "That value is already taken", details: err.meta?.target })
+      return
+    }
   }
 
   if (err instanceof AppError) {
