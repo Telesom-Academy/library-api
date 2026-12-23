@@ -83,3 +83,12 @@ The API runs at http://localhost:3000. `npm run dev` restarts it whenever you sa
 - [Express: Routing](https://expressjs.com/en/guide/routing.html)
 - [MDN: HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status)
 - [Postman Learning Center](https://learning.postman.com/)
+
+---
+
+## Running this solution
+
+```bash
+npm install
+npm run dev
+```
