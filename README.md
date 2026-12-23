@@ -1,7 +1,7 @@
-# [TICKET-W11] Library API: books and members
+# [TICKET-W12] Library API: structure, validation and tests
 
 **Client:** Hargeisa Community Library
-**Week:** 11 · **Time box:** until next week's Session 1
+**Week:** 12 · **Time box:** until next week's Session 1
 
 ## Branches
 
@@ -22,38 +22,44 @@ Don't open a solution branch until you've submitted that week.
 
 ## Context
 
-The library tracks books and members in a paper notebook. They want an API that a website and a phone app can both use later. This week you build the first version, with data kept in memory.
+The API works, but everything is in one file, invalid data gets saved, and nobody knows if a change breaks something. Before the library adds more features, the code needs structure, validation and tests. This branch starts from the week 11 solution.
 
 ## What to build
 
-A REST API with Express and TypeScript, using the data in [`src/data.ts`](src/data.ts). One route (`GET /books`) is done for you in [`src/app.ts`](src/app.ts).
+**1. Split into layers (MVC):**
 
-| Method | Path | Does | Success |
-| --- | --- | --- | --- |
-| GET | `/books` | List books. Filters: `?author=` (part of the name, any case), `?genre=`, `?available=true` (copies above 0) | 200 |
-| GET | `/books/:id` | One book | 200 |
-| POST | `/books` | Create a book. `title`, `author` and `year` are required; `genre` defaults to `"general"`, `copies` to 1 | 201 |
-| PATCH | `/books/:id` | Change only the fields sent | 200 |
-| DELETE | `/books/:id` | Delete a book | 204 |
-| GET | `/members` | List members | 200 |
-| GET | `/members/:id` | One member | 200 |
-| POST | `/members` | Create a member. `name` and `email` are required; `joinedAt` is today | 201 |
-| PATCH | `/members/:id` | Change only the fields sent | 200 |
-| DELETE | `/members/:id` | Delete a member | 204 |
+```
+src/
+├── app.ts               # creates the app, adds middleware and routers
+├── routes/              # which URL goes to which controller (+ validation)
+├── controllers/         # reads the request, calls a service, sends the response
+├── services/            # the logic and data access; knows nothing about HTTP
+├── schemas/             # Zod schemas for request data
+├── middleware/          # validate, errorHandler, notFoundHandler
+└── errors/AppError.ts   # an error class that carries an HTTP status
+```
 
-Errors are JSON, like `{ "error": "Book not found" }`:
+**2. Validate every request with [Zod](https://zod.dev/):** body, query and params. Invalid requests get a 400 with field-level details:
 
-- **400** when required fields are missing
-- **404** when the id doesn't exist
-- **409** when creating a member with an email that's already used
+```json
+{ "error": "Validation failed", "details": [{ "field": "year", "message": "Invalid input: expected number, received string" }] }
+```
+
+**3. Handle errors in one place:** services `throw` an `AppError`; one error-handling middleware turns every error into a JSON response. Unknown routes return a JSON 404. Malformed JSON returns 400. Unexpected errors return 500, and only show the error message when `NODE_ENV` isn't `production`.
+
+**4. Add middleware:** `cors`, `morgan` for request logs, and `express.json()`.
+
+**5. Write tests** with [Vitest](https://vitest.dev/) and [Supertest](https://github.com/ladjs/supertest), at least 5, in `tests/`. Add a `resetData()` function so every test starts from the same data.
 
 ## Acceptance criteria
 
-- [ ] All 10 routes work as in the table, with the right status codes
-- [ ] The three book filters work, alone and together
-- [ ] Errors return JSON with an `error` message
+- [ ] Code is split into routes, controllers, services and schemas as above
+- [ ] Every route validates its input with Zod; invalid input returns 400 with `details`
+- [ ] PATCH with an empty body returns 400; PATCH never resets fields that weren't sent
+- [ ] Errors are handled by a single error middleware; no `res.status(...)` error responses in controllers
+- [ ] Unknown routes and malformed JSON return JSON errors
+- [ ] At least 5 passing tests: `npm test`
 - [ ] `npm run typecheck` passes
-- [ ] A Postman collection with a request for every route, exported to `postman/library-api.postman_collection.json`
 
 ## Definition of done
 
@@ -63,32 +69,24 @@ Errors are JSON, like `{ "error": "Book not found" }`:
 ## Getting started
 
 ```bash
-git clone https://github.com/<you>/library-api.git
-cd library-api
-git switch -c my-week-11
+git fetch origin
+git switch -c my-week-12 origin/week-12
 npm install
-npm run dev
+npm install zod cors morgan
+npm install -D vitest supertest @types/supertest @types/cors @types/morgan
 ```
 
-The API runs at http://localhost:3000. `npm run dev` restarts it whenever you save a file. Data resets on every restart.
+Add `"test": "vitest run"` to the `scripts` in `package.json`.
 
 ## Hints
 
-- `req.params.id` is a string: use `Number(req.params.id)`.
-- `req.query.author` can be a string, an array or missing: check `typeof author === "string"`.
-- After sending a response with `res.status(404).json(...)`, `return` so the code below doesn't run.
+- With Zod 4, `schema.partial()` makes every field optional, but fields with `.default()` still get their default. Build the PATCH schema from fields that have no defaults.
+- Express 5 passes errors thrown in route handlers to your error middleware, including from `async` handlers.
+- An error-handling middleware must take 4 parameters: `(err, req, res, next)`.
 
 ## Resources
 
-- [Express: Routing](https://expressjs.com/en/guide/routing.html)
-- [MDN: HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status)
-- [Postman Learning Center](https://learning.postman.com/)
-
----
-
-## Running this solution
-
-```bash
-npm install
-npm run dev
-```
+- [Express: Using middleware](https://expressjs.com/en/guide/using-middleware.html)
+- [Express: Error handling](https://expressjs.com/en/guide/error-handling.html)
+- [Zod docs](https://zod.dev/)
+- [Vitest guide](https://vitest.dev/guide/)
