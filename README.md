@@ -1,7 +1,7 @@
-# [TICKET-W13] Library API: PostgreSQL, Prisma and loans
+# [TICKET-W14] Library API: accounts, roles and security
 
 **Client:** Hargeisa Community Library
-**Week:** 13 · **Time box:** until next week's Session 1
+**Week:** 14 · **Time box:** until next week's Session 1
 
 ## Branches
 
@@ -22,43 +22,44 @@ Don't open a solution branch until you've submitted that week.
 
 ## Context
 
-Every restart wipes the library's data. It's time for a real database. The library also wants to lend books: track who borrowed what, when it's due, and which loans are overdue. This branch starts from the week 12 solution.
+Right now anyone can delete books or read every member's details. The library needs accounts: members log in to borrow and see their own loans; librarians manage everything. This branch starts from the week 13 solution.
 
 ## What to build
 
-**1. Move the data into PostgreSQL with [Prisma](https://www.prisma.io/docs).** Replace `src/data.ts` with three models: `Book`, `Member` and `Loan`. A loan belongs to one book and one member; a book and a member each have many loans. Seed the database with the same books and members.
+**1. Accounts.** Add `passwordHash` and `role` (`MEMBER` or `LIBRARIAN`) to `Member`.
 
-**2. Add loans:**
+| Method | Path | Does |
+| --- | --- | --- |
+| POST | `/auth/signup` | `{ name, email, password }` → creates a `MEMBER` and logs them in (201) |
+| POST | `/auth/login` | `{ email, password }` → logs in (200), or 401 |
+| POST | `/auth/logout` | Clears the login cookie (204) |
+| GET | `/auth/me` | The logged-in member (200), or 401 |
 
-| Method | Path | Does | Success |
+- Hash passwords with bcrypt. Never store or return the plain password or the hash.
+- On login, issue a **JWT** and send it in an **httpOnly cookie** (not in the response body).
+- Wrong password and unknown email return the **same** error message.
+
+**2. Permissions:**
+
+| Who | Books | Members | Loans |
 | --- | --- | --- | --- |
-| POST | `/loans` | Lend a book: `{ bookId, memberId, days? }`. Due in `days` (default 14). Takes one copy off the shelf | 201 |
-| GET | `/loans` | List loans. Filters: `?memberId=`, `?active=true` (not returned yet) | 200 |
-| PATCH | `/loans/:id/return` | Return a book. Sets `returnedAt` and puts the copy back | 200 |
-| GET | `/loans/overdue` | Loans past `dueAt` and not returned, oldest first | 200 |
+| Visitor (not logged in) | Browse | No access | No access |
+| Member | Browse | Only themselves, via `/auth/me` | Borrow for themselves; see and return only their own |
+| Librarian | Create, update, delete | Full access | Everything, including `/loans/overdue` |
 
-- No copies left → **409**. Book or member missing → **404**. Returning twice → **409**.
-- Lending and returning change two tables, so do each in a **transaction**.
-- Loans include the book's title and the member's name.
+Not logged in → **401**. Logged in but not allowed → **403**. A member asking for someone else's loan → **404**.
 
-**3. Paginate every list endpoint** with `?page=` (default 1) and `?limit=` (default 10, max 50). Lists return:
-
-```json
-{ "data": [ ... ], "page": 1, "limit": 10, "total": 6, "totalPages": 1 }
-```
-
-**4. Map database errors:** a missing record (Prisma `P2025`) → 404; a duplicate email (`P2002`) → 409.
-
-**5. Tests run against a separate test database** and every test starts from fresh seed data.
+**3. Security basics:** `helmet` for security headers; rate-limit `/auth/login` and `/auth/signup`; a body-size limit on `express.json()`; CORS that allows your frontend's origin with credentials; `JWT_SECRET` from `.env`, never in code.
 
 ## Acceptance criteria
 
-- [ ] Data lives in PostgreSQL; restarting the server keeps it
-- [ ] `Book`, `Member` and `Loan` models with the relations above, created by a migration
-- [ ] `npm run db:seed` fills the database with the seed data
-- [ ] The four loan routes work as in the table, using transactions for lending and returning
-- [ ] All list endpoints are paginated
-- [ ] Tests cover loans, including overdue loans, and pass: `npm test`
+- [ ] Signup, login, logout and me work; passwords are hashed
+- [ ] The JWT travels in an httpOnly cookie
+- [ ] Every route follows the permissions table, with 401, 403 and 404 as above
+- [ ] `passwordHash` never appears in any response
+- [ ] helmet, rate limiting and a body-size limit are on
+- [ ] Tests cover signup, login, a 401, a 403 and a member trying to reach another member's loan: `npm test`
+- [ ] Connect a simple React log-in page to the API (the cookie must be sent with `credentials: "include"`)
 
 ## Definition of done
 
@@ -67,55 +68,26 @@ Every restart wipes the library's data. It's time for a real database. The libra
 
 ## Getting started
 
-You need PostgreSQL running locally (or a free database on [Railway](https://railway.com/) or [Neon](https://neon.com/)).
-
 ```bash
 git fetch origin
-git switch -c my-week-13 origin/week-13
+git switch -c my-week-14 origin/week-14
 npm install
-npm install @prisma/client @prisma/adapter-pg pg dotenv
-npm install -D prisma @types/pg
-npx prisma init
-createdb library && createdb library_test
+npm install bcryptjs jsonwebtoken cookie-parser helmet express-rate-limit
+npm install -D @types/jsonwebtoken @types/cookie-parser
 ```
 
-Then:
-
-1. Put your connection string in `.env` as `DATABASE_URL`.
-2. Write your models in `prisma/schema.prisma`.
-3. `npx prisma migrate dev --name init` creates the tables and generates the client.
-4. Write `prisma/seed.ts` and run it with `npx prisma db seed`.
-5. `npx prisma studio` opens a browser view of your data.
+Add the fields to the schema, then `npx prisma migrate dev --name auth`. Re-seed with passwords for each account.
 
 ## Hints
 
-- Prisma 7 needs a driver adapter: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`.
-- `skip: (page - 1) * limit, take: limit` gets one page; run `count()` with the same `where` for the total.
-- `prisma.$transaction(async (tx) => { ... })`: use `tx`, not `prisma`, inside it.
-- Register `/loans/overdue` before any `/loans/:id` route.
+- `bcryptjs` is a pure-JavaScript bcrypt, so it installs everywhere, including Windows, with no build tools.
+- Write two middlewares: `requireAuth` (reads and verifies the cookie, sets `res.locals.user`) and `requireRole("LIBRARIAN")`.
+- Prisma's `omit` option on the client can hide `passwordHash` from every query by default.
+- Cookie options: `httpOnly: true`, `sameSite: "lax"`, `secure: true` in production.
 
 ## Resources
 
-- [Prisma: Getting started](https://www.prisma.io/docs/getting-started)
-- [Prisma: Relations](https://www.prisma.io/docs/orm/prisma-schema/data-model/relations)
-- [Prisma: Transactions](https://www.prisma.io/docs/orm/prisma-client/queries/transactions)
-- [SQLBolt](https://sqlbolt.com/)
-
----
-
-## Running this solution
-
-You need PostgreSQL. Create two databases, one for development and one for tests:
-
-```bash
-createdb library
-createdb library_test
-cp .env.example .env          # check the connection strings match your setup
-npm install                   # also generates the Prisma client
-npx prisma migrate deploy     # creates the tables
-npm run db:seed               # adds the sample books and members
-npm run dev                   # API on http://localhost:3000
-npm test                      # migrates library_test, then runs 26 tests
-```
-
-`npm run db:studio` opens Prisma Studio to browse the data.
+- [jwt.io: Introduction to JWT](https://jwt.io/introduction)
+- [OWASP Top 10](https://owasp.org/www-project-top-ten/)
+- [jsonwebtoken on GitHub](https://github.com/auth0/node-jsonwebtoken)
+- [Helmet docs](https://helmetjs.github.io/)
