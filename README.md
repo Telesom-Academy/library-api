@@ -90,3 +90,13 @@ Add `"test": "vitest run"` to the `scripts` in `package.json`.
 - [Express: Error handling](https://expressjs.com/en/guide/error-handling.html)
 - [Zod docs](https://zod.dev/)
 - [Vitest guide](https://vitest.dev/guide/)
+
+---
+
+## Running this solution
+
+```bash
+npm install
+npm run dev     # API on http://localhost:3000
+npm test        # 17 tests
+```
