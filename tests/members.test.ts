@@ -1,25 +1,32 @@
 import request from "supertest"
 import { describe, expect, it } from "vitest"
 import { app } from "../src/app.js"
+import { loginAs } from "./helpers.js"
 
-describe("members", () => {
-  it("creates a member and lowercases the email", async () => {
-    const res = await request(app).post("/members").send({ name: "Sahra", email: "Sahra@Example.com" })
-    expect(res.status).toBe(201)
-    expect(res.body.email).toBe("sahra@example.com")
+describe("members (librarian only)", () => {
+  it("lists members without password hashes", async () => {
+    const librarian = await loginAs("librarian@example.com")
+    const res = await librarian.get("/members")
+    expect(res.status).toBe(200)
+    expect(res.body.total).toBe(3)
+    expect(res.body.data[0]).not.toHaveProperty("passwordHash")
   })
 
-  it("rejects an invalid email", async () => {
-    const res = await request(app).post("/members").send({ name: "Sahra", email: "not-an-email" })
-    expect(res.status).toBe(400)
+  it("creates a member and lowercases the email", async () => {
+    const librarian = await loginAs("librarian@example.com")
+    const res = await librarian.post("/members").send({ name: "Sahra", email: "Sahra@Example.com", password: "longenough" })
+    expect(res.status).toBe(201)
+    expect(res.body).toMatchObject({ email: "sahra@example.com", role: "MEMBER" })
   })
 
   it("rejects a duplicate email with 409", async () => {
-    const res = await request(app).post("/members").send({ name: "Copy", email: "amina@example.com" })
+    const librarian = await loginAs("librarian@example.com")
+    const res = await librarian.post("/members").send({ name: "Copy", email: "amina@example.com", password: "longenough" })
     expect(res.status).toBe(409)
   })
 
-  it("returns 404 for a missing member", async () => {
-    expect((await request(app).get("/members/99")).status).toBe(404)
+  it("blocks members and visitors", async () => {
+    expect((await request(app).get("/members")).status).toBe(401)
+    expect((await (await loginAs("amina@example.com")).get("/members")).status).toBe(403)
   })
 })

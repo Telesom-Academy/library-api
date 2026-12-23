@@ -91,3 +91,29 @@ Add the fields to the schema, then `npx prisma migrate dev --name auth`. Re-seed
 - [OWASP Top 10](https://owasp.org/www-project-top-ten/)
 - [jsonwebtoken on GitHub](https://github.com/auth0/node-jsonwebtoken)
 - [Helmet docs](https://helmetjs.github.io/)
+
+---
+
+## Running this solution
+
+You need PostgreSQL. Create two databases, one for development and one for tests:
+
+```bash
+createdb library
+createdb library_test
+cp .env.example .env          # set JWT_SECRET, and check the connection strings
+npm install                   # also generates the Prisma client
+npx prisma migrate deploy     # creates the tables (both migrations)
+npm run db:seed               # sample data; every account's password is password123
+npm run dev                   # API on http://localhost:3000
+npm test                      # migrates library_test, then runs 36 tests
+```
+
+Seed accounts: `librarian@example.com` (LIBRARIAN), `amina@example.com` and `hassan@example.com` (MEMBER).
+
+Try it with curl (the `-c`/`-b` flags save and send the login cookie):
+
+```bash
+curl -c cookies.txt -H "Content-Type: application/json" -d '{"email":"librarian@example.com","password":"password123"}' localhost:3000/auth/login
+curl -b cookies.txt localhost:3000/loans/overdue
+```

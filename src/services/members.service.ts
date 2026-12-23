@@ -2,6 +2,7 @@ import { prisma } from "../db.js"
 import { notFound } from "../errors/AppError.js"
 import { paginated, type Pagination } from "../schemas/common.schema.js"
 import type { CreateMemberInput, UpdateMemberInput } from "../schemas/member.schema.js"
+import { hashPassword } from "./auth.service.js"
 
 export async function listMembers(query: Pagination) {
   const [members, total] = await Promise.all([
@@ -18,8 +19,8 @@ export async function getMember(id: number) {
 }
 
 // A duplicate email makes Prisma throw P2002; the error handler turns that into a 409
-export function createMember(input: CreateMemberInput) {
-  return prisma.member.create({ data: input })
+export async function createMember({ password, ...rest }: CreateMemberInput) {
+  return prisma.member.create({ data: { ...rest, passwordHash: await hashPassword(password) } })
 }
 
 export function updateMember(id: number, input: UpdateMemberInput) {

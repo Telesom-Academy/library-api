@@ -17,12 +17,19 @@ model Book {
   loans  Loan[]
 }
 
+enum Role {
+  MEMBER
+  LIBRARIAN
+}
+
 model Member {
-  id       Int      @id @default(autoincrement())
-  name     String
-  email    String   @unique
-  joinedAt DateTime @default(now())
-  loans    Loan[]
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(MEMBER)
+  joinedAt     DateTime @default(now())
+  loans        Loan[]
 }
 
 // A member borrowing a book. One book has many loans; one member has many loans.

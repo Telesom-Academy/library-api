@@ -1,4 +1,5 @@
 // Run with: npx prisma db seed
+import bcrypt from "bcryptjs"
 import { prisma } from "../src/db.js"
 
 export const seedBooks = [
@@ -10,9 +11,14 @@ export const seedBooks = [
   { title: "Sapiens", author: "Yuval Noah Harari", year: 2011, genre: "history", copies: 0 },
 ]
 
+// Every seed account's password is "password123". Development only!
+export const SEED_PASSWORD = "password123"
+const passwordHash = bcrypt.hashSync(SEED_PASSWORD, 10)
+
 export const seedMembers = [
-  { name: "Amina Yusuf", email: "amina@example.com" },
-  { name: "Hassan Ali", email: "hassan@example.com" },
+  { name: "Amina Yusuf", email: "amina@example.com", passwordHash, role: "MEMBER" as const },
+  { name: "Hassan Ali", email: "hassan@example.com", passwordHash, role: "MEMBER" as const },
+  { name: "Librarian", email: "librarian@example.com", passwordHash, role: "LIBRARIAN" as const },
 ]
 
 export async function seed() {
@@ -24,6 +30,6 @@ export async function seed() {
 // Only run when called directly, not when imported by the tests
 if (import.meta.url === `file://${process.argv[1]}`) {
   seed()
-    .then(() => console.log("Database seeded"))
+    .then(() => console.log("Database seeded. Log in as librarian@example.com / password123"))
     .finally(() => prisma.$disconnect())
 }
