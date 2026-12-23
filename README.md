@@ -1,7 +1,7 @@
-# [TICKET-W12] Library API: structure, validation and tests
+# [TICKET-W13] Library API: PostgreSQL, Prisma and loans
 
 **Client:** Hargeisa Community Library
-**Week:** 12 · **Time box:** until next week's Session 1
+**Week:** 13 · **Time box:** until next week's Session 1
 
 ## Branches
 
@@ -22,44 +22,43 @@ Don't open a solution branch until you've submitted that week.
 
 ## Context
 
-The API works, but everything is in one file, invalid data gets saved, and nobody knows if a change breaks something. Before the library adds more features, the code needs structure, validation and tests. This branch starts from the week 11 solution.
+Every restart wipes the library's data. It's time for a real database. The library also wants to lend books: track who borrowed what, when it's due, and which loans are overdue. This branch starts from the week 12 solution.
 
 ## What to build
 
-**1. Split into layers (MVC):**
+**1. Move the data into PostgreSQL with [Prisma](https://www.prisma.io/docs).** Replace `src/data.ts` with three models: `Book`, `Member` and `Loan`. A loan belongs to one book and one member; a book and a member each have many loans. Seed the database with the same books and members.
 
-```
-src/
-├── app.ts               # creates the app, adds middleware and routers
-├── routes/              # which URL goes to which controller (+ validation)
-├── controllers/         # reads the request, calls a service, sends the response
-├── services/            # the logic and data access; knows nothing about HTTP
-├── schemas/             # Zod schemas for request data
-├── middleware/          # validate, errorHandler, notFoundHandler
-└── errors/AppError.ts   # an error class that carries an HTTP status
-```
+**2. Add loans:**
 
-**2. Validate every request with [Zod](https://zod.dev/):** body, query and params. Invalid requests get a 400 with field-level details:
+| Method | Path | Does | Success |
+| --- | --- | --- | --- |
+| POST | `/loans` | Lend a book: `{ bookId, memberId, days? }`. Due in `days` (default 14). Takes one copy off the shelf | 201 |
+| GET | `/loans` | List loans. Filters: `?memberId=`, `?active=true` (not returned yet) | 200 |
+| PATCH | `/loans/:id/return` | Return a book. Sets `returnedAt` and puts the copy back | 200 |
+| GET | `/loans/overdue` | Loans past `dueAt` and not returned, oldest first | 200 |
+
+- No copies left → **409**. Book or member missing → **404**. Returning twice → **409**.
+- Lending and returning change two tables, so do each in a **transaction**.
+- Loans include the book's title and the member's name.
+
+**3. Paginate every list endpoint** with `?page=` (default 1) and `?limit=` (default 10, max 50). Lists return:
 
 ```json
-{ "error": "Validation failed", "details": [{ "field": "year", "message": "Invalid input: expected number, received string" }] }
+{ "data": [ ... ], "page": 1, "limit": 10, "total": 6, "totalPages": 1 }
 ```
 
-**3. Handle errors in one place:** services `throw` an `AppError`; one error-handling middleware turns every error into a JSON response. Unknown routes return a JSON 404. Malformed JSON returns 400. Unexpected errors return 500, and only show the error message when `NODE_ENV` isn't `production`.
+**4. Map database errors:** a missing record (Prisma `P2025`) → 404; a duplicate email (`P2002`) → 409.
 
-**4. Add middleware:** `cors`, `morgan` for request logs, and `express.json()`.
-
-**5. Write tests** with [Vitest](https://vitest.dev/) and [Supertest](https://github.com/ladjs/supertest), at least 5, in `tests/`. Add a `resetData()` function so every test starts from the same data.
+**5. Tests run against a separate test database** and every test starts from fresh seed data.
 
 ## Acceptance criteria
 
-- [ ] Code is split into routes, controllers, services and schemas as above
-- [ ] Every route validates its input with Zod; invalid input returns 400 with `details`
-- [ ] PATCH with an empty body returns 400; PATCH never resets fields that weren't sent
-- [ ] Errors are handled by a single error middleware; no `res.status(...)` error responses in controllers
-- [ ] Unknown routes and malformed JSON return JSON errors
-- [ ] At least 5 passing tests: `npm test`
-- [ ] `npm run typecheck` passes
+- [ ] Data lives in PostgreSQL; restarting the server keeps it
+- [ ] `Book`, `Member` and `Loan` models with the relations above, created by a migration
+- [ ] `npm run db:seed` fills the database with the seed data
+- [ ] The four loan routes work as in the table, using transactions for lending and returning
+- [ ] All list endpoints are paginated
+- [ ] Tests cover loans, including overdue loans, and pass: `npm test`
 
 ## Definition of done
 
@@ -68,35 +67,36 @@ src/
 
 ## Getting started
 
+You need PostgreSQL running locally (or a free database on [Railway](https://railway.com/) or [Neon](https://neon.com/)).
+
 ```bash
 git fetch origin
-git switch -c my-week-12 origin/week-12
+git switch -c my-week-13 origin/week-13
 npm install
-npm install zod cors morgan
-npm install -D vitest supertest @types/supertest @types/cors @types/morgan
+npm install @prisma/client @prisma/adapter-pg pg dotenv
+npm install -D prisma @types/pg
+npx prisma init
+createdb library && createdb library_test
 ```
 
-Add `"test": "vitest run"` to the `scripts` in `package.json`.
+Then:
+
+1. Put your connection string in `.env` as `DATABASE_URL`.
+2. Write your models in `prisma/schema.prisma`.
+3. `npx prisma migrate dev --name init` creates the tables and generates the client.
+4. Write `prisma/seed.ts` and run it with `npx prisma db seed`.
+5. `npx prisma studio` opens a browser view of your data.
 
 ## Hints
 
-- With Zod 4, `schema.partial()` makes every field optional, but fields with `.default()` still get their default. Build the PATCH schema from fields that have no defaults.
-- Express 5 passes errors thrown in route handlers to your error middleware, including from `async` handlers.
-- An error-handling middleware must take 4 parameters: `(err, req, res, next)`.
+- Prisma 7 needs a driver adapter: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`.
+- `skip: (page - 1) * limit, take: limit` gets one page; run `count()` with the same `where` for the total.
+- `prisma.$transaction(async (tx) => { ... })`: use `tx`, not `prisma`, inside it.
+- Register `/loans/overdue` before any `/loans/:id` route.
 
 ## Resources
 
-- [Express: Using middleware](https://expressjs.com/en/guide/using-middleware.html)
-- [Express: Error handling](https://expressjs.com/en/guide/error-handling.html)
-- [Zod docs](https://zod.dev/)
-- [Vitest guide](https://vitest.dev/guide/)
-
----
-
-## Running this solution
-
-```bash
-npm install
-npm run dev     # API on http://localhost:3000
-npm test        # 17 tests
-```
+- [Prisma: Getting started](https://www.prisma.io/docs/getting-started)
+- [Prisma: Relations](https://www.prisma.io/docs/orm/prisma-schema/data-model/relations)
+- [Prisma: Transactions](https://www.prisma.io/docs/orm/prisma-client/queries/transactions)
+- [SQLBolt](https://sqlbolt.com/)
